@@ -42,3 +42,19 @@ output "asg_name" {
   description = "Auto Scaling Group"
   value       = module.compute.asg_name
 }
+
+output "db_endpoint" {
+  description = "Adresse privée de la base RDS"
+  value       = module.database.db_endpoint
+}
+
+output "db_password" {
+  description = "Mot de passe de la base (masqué ; terraform output -raw db_password pour le lire)"
+  value       = module.database.db_password
+  sensitive   = true
+}
+
+output "storage_bucket" {
+  description = "Bucket S3 de stockage"
+  value       = module.storage.bucket_name
+}

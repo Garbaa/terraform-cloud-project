@@ -78,3 +78,15 @@ variable "desired_capacity" {
   description = "Nombre d'instances souhaité"
   default     = 2
 }
+
+variable "db_instance_class" {
+  type        = string
+  description = "Classe RDS"
+  default     = "db.t3.micro"
+}
+
+variable "db_multi_az" {
+  type        = bool
+  description = "Base en Multi-AZ"
+  default     = false
+}
