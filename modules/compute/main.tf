@@ -14,7 +14,17 @@ resource "aws_launch_template" "app" {
   name_prefix   = "${var.name_prefix}-lt-"
   image_id      = data.aws_ami.al2023.id
   instance_type = var.instance_type
-  user_data     = filebase64("${path.module}/user_data.sh")
+  user_data = base64encode(templatefile("${path.module}/user_data.sh.tftpl", {
+    frontend = var.app_frontend
+    backend  = var.app_backend
+    config = jsonencode({
+      db_host        = var.db_host
+      db_name        = var.db_name
+      db_user        = var.db_user
+      password_param = var.db_password_param
+      region         = var.aws_region
+    })
+  }))
 
   vpc_security_group_ids = [var.app_sg_id]
 
@@ -61,7 +71,7 @@ resource "aws_autoscaling_group" "app" {
 
   launch_template {
     id      = aws_launch_template.app.id
-    version = "$Latest"
+    version = aws_launch_template.app.latest_version
   }
 
   tag {

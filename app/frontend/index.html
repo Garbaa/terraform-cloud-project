@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terraform Cloud Project</title>
+  <style>
+    :root { --navy:#1f2a44; --orange:#e8871e; --green:#2e9e5b; --red:#c8463b; --bg:#f4f6f9; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--navy); }
+    header { background:var(--navy); color:#fff; padding:22px 32px; border-bottom:4px solid var(--orange); }
+    header h1 { margin:0; font-size:26px; }
+    header p { margin:4px 0 0; opacity:.8; }
+    main { max-width:980px; margin:24px auto; padding:0 16px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
+    .card { background:#fff; border-radius:10px; padding:16px 18px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+    .label { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:#6b7480; }
+    .value { font-size:21px; font-weight:600; margin-top:6px; word-break:break-all; }
+    .ok { color:var(--green); } .ko { color:var(--red); }
+    .big { font-size:42px; color:var(--orange); }
+    table { width:100%; border-collapse:collapse; margin-top:8px; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid #e3e7ee; font-size:14px; }
+    th { background:var(--navy); color:#fff; }
+    button { background:var(--orange); color:#fff; border:0; border-radius:8px; padding:11px 20px;
+             font-size:15px; font-weight:600; cursor:pointer; margin-top:18px; }
+    footer { text-align:center; color:#6b7480; font-size:13px; margin:28px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Terraform Cloud Project</h1>
+    <p>Frontend (nginx) · Backend API (Python) · Base de données (RDS MySQL)</p>
+  </header>
+  <main>
+    <div class="grid">
+      <div class="card"><div class="label">Instance (backend)</div><div class="value" id="instance">…</div></div>
+      <div class="card"><div class="label">Zone de disponibilité</div><div class="value" id="zone">…</div></div>
+      <div class="card"><div class="label">Hôte</div><div class="value" id="host">…</div></div>
+      <div class="card"><div class="label">Base de données</div><div class="value" id="db">…</div></div>
+    </div>
+    <div class="grid" style="margin-top:14px">
+      <div class="card"><div class="label">Visites enregistrées dans RDS</div><div class="value big" id="total">…</div></div>
+      <div class="card" style="grid-column:span 3">
+        <div class="label">Dernières visites</div>
+        <table><thead><tr><th>Heure (UTC)</th><th>Instance</th><th>Zone</th></tr></thead>
+          <tbody id="last"><tr><td colspan="3">…</td></tr></tbody></table>
+      </div>
+    </div>
+    <button onclick="load(true)">Nouvelle visite</button>
+  </main>
+  <footer>Déployé avec Terraform sur AWS · ALB → Auto Scaling Group (2 zones) → RDS</footer>
+  <script>
+    async function load(record) {
+      try {
+        const info = await (await fetch('/api/info', {cache: 'no-store'})).json();
+        document.getElementById('instance').textContent = info.instance_id;
+        document.getElementById('zone').textContent = info.zone;
+        document.getElementById('host').textContent = info.hostname;
+      } catch (e) { document.getElementById('instance').textContent = 'API indisponible'; }
+      const db = document.getElementById('db');
+      try {
+        const res = await fetch('/api/visits', {method: record ? 'POST' : 'GET', cache: 'no-store'});
+        const data = await res.json();
+        db.textContent = data.database; db.className = 'value ' + (res.ok ? 'ok' : 'ko');
+        if (res.ok) {
+          document.getElementById('total').textContent = data.total;
+          document.getElementById('last').innerHTML = data.last.map(v =>
+            `<tr><td>${v.time}</td><td>${v.instance_id}</td><td>${v.zone}</td></tr>`).join('');
+        }
+      } catch (e) { db.textContent = 'indisponible'; db.className = 'value ko'; }
+    }
+    load(true);
+  </script>
+</body>
+</html>

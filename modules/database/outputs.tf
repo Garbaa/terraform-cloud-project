@@ -3,6 +3,16 @@ output "db_endpoint" {
   value       = aws_db_instance.this.address
 }
 
+output "db_username" {
+  description = "Utilisateur administrateur de la base"
+  value       = aws_db_instance.this.username
+}
+
+output "db_password_param" {
+  description = "Nom du paramètre SSM (SecureString) contenant le mot de passe"
+  value       = aws_ssm_parameter.db_password.name
+}
+
 output "db_port" {
   description = "Port de la base"
   value       = aws_db_instance.this.port

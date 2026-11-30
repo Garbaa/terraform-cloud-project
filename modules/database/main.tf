@@ -6,6 +6,17 @@ resource "random_password" "db" {
   override_special = "!#%^*-_=+"
 }
 
+# Mot de passe stocké chiffré dans SSM Parameter Store : le backend le lit au démarrage,
+# il n'apparaît ni dans Git ni dans le user_data des instances.
+resource "aws_ssm_parameter" "db_password" {
+  name        = "/${var.name_prefix}/db/password"
+  description = "Mot de passe administrateur RDS"
+  type        = "SecureString"
+  value       = random_password.db.result
+
+  tags = merge(var.tags, { Name = "${var.name_prefix}-db-password" })
+}
+
 # Groupe de sous-réseaux : la base est placée dans les sous-réseaux privés DB
 resource "aws_db_subnet_group" "this" {
   name        = "${var.name_prefix}-db-subnets"

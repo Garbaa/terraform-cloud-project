@@ -23,6 +23,9 @@ module "load_balancer" {
   vpc_id            = module.network.vpc_id
   public_subnet_ids = module.network.public_subnet_ids
   alb_sg_id         = module.security.alb_sg_id
+
+  # Le health check vérifie le backend, pas seulement la page statique
+  health_check_path = "/api/health"
 }
 
 module "compute" {
@@ -38,6 +41,15 @@ module "compute" {
   max_size              = var.max_size
   desired_capacity      = var.desired_capacity
   tags                  = local.common_tags
+
+  # Application 3 tiers : frontend + backend, connectés à la base RDS
+  aws_region        = var.aws_region
+  app_frontend      = file("${path.root}/../../app/frontend/index.html")
+  app_backend       = file("${path.root}/../../app/backend/app.py")
+  db_host           = module.database.db_endpoint
+  db_name           = module.database.db_name
+  db_user           = module.database.db_username
+  db_password_param = module.database.db_password_param
 }
 
 module "database" {
