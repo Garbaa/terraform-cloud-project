@@ -24,3 +24,33 @@ variable "owner" {
   type        = string
   description = "Propriétaire des ressources (tag Owner)"
 }
+
+variable "vpc_cidr" {
+  type        = string
+  description = "Bloc réseau principal"
+  default     = "10.20.0.0/16"
+}
+
+variable "azs" {
+  type        = list(string)
+  description = "Zones de disponibilité"
+  default     = ["us-east-1a", "us-east-1b"]
+}
+
+variable "public_subnet_cidrs" {
+  type        = list(string)
+  description = "CIDR des sous-réseaux publics"
+  default     = ["10.20.1.0/24", "10.20.2.0/24"]
+}
+
+variable "app_subnet_cidrs" {
+  type        = list(string)
+  description = "CIDR des sous-réseaux privés applicatifs"
+  default     = ["10.20.11.0/24", "10.20.12.0/24"]
+}
+
+variable "db_subnet_cidrs" {
+  type        = list(string)
+  description = "CIDR des sous-réseaux privés DB"
+  default     = ["10.20.21.0/24", "10.20.22.0/24"]
+}
