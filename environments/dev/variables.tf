@@ -54,3 +54,27 @@ variable "db_subnet_cidrs" {
   description = "CIDR des sous-réseaux privés DB"
   default     = ["10.20.21.0/24", "10.20.22.0/24"]
 }
+
+variable "instance_type" {
+  type        = string
+  description = "Type d'instance"
+  default     = "t3.micro"
+}
+
+variable "min_size" {
+  type        = number
+  description = "Nombre minimal d'instances"
+  default     = 2
+}
+
+variable "max_size" {
+  type        = number
+  description = "Nombre maximal d'instances"
+  default     = 4
+}
+
+variable "desired_capacity" {
+  type        = number
+  description = "Nombre d'instances souhaité"
+  default     = 2
+}
