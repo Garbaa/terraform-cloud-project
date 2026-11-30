@@ -1,0 +1,143 @@
+name: Terraform CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environnement à déployer"
+        required: true
+        type: choice
+        options: [dev, test, prod]
+      action:
+        description: "plan seul, ou apply après validation manuelle"
+        required: true
+        default: plan
+        type: choice
+        options: [plan, apply]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  TF_IN_AUTOMATION: "true"
+  AWS_REGION: us-east-1
+  TF_VAR_owner: haythem
+
+jobs:
+  # Contrôles qualité communs : format et validation de tout le code
+  checks:
+    name: fmt et validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.5
+
+      - name: terraform fmt -check
+        run: terraform fmt -check -recursive
+
+      - name: terraform validate (chaque environnement)
+        run: |
+          for env in dev test prod; do
+            echo "== $env"
+            terraform -chdir=environments/$env init -backend=false -input=false
+            terraform -chdir=environments/$env validate
+          done
+
+  # Plan : à chaque Pull Request et push, pour l'environnement ciblé
+  plan:
+    name: plan (${{ github.event.inputs.environment || 'dev' }})
+    needs: checks
+    runs-on: ubuntu-latest
+    env:
+      TARGET_ENV: ${{ github.event.inputs.environment || 'dev' }}
+      TF_VAR_environment: ${{ github.event.inputs.environment || 'dev' }}
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.5
+          terraform_wrapper: false
+
+      - name: Authentification AWS (secrets GitHub, jamais dans le code)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: terraform init
+        run: terraform -chdir=environments/$TARGET_ENV init -input=false
+
+      - name: terraform plan
+        run: |
+          terraform -chdir=environments/$TARGET_ENV plan -input=false -no-color -out=tfplan
+          terraform -chdir=environments/$TARGET_ENV show -no-color tfplan > plan.txt
+
+      - name: Résumé du plan
+        run: |
+          echo "## Plan Terraform : $TARGET_ENV" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^Plan:|No changes" plan.txt >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publier le plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ env.TARGET_ENV }}
+          path: |
+            plan.txt
+            environments/${{ env.TARGET_ENV }}/tfplan
+          retention-days: 7
+
+  # Apply : uniquement manuel, depuis main, après approbation de l'environnement GitHub
+  apply:
+    name: apply (${{ github.event.inputs.environment }})
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.action == 'apply' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment }}
+    env:
+      TARGET_ENV: ${{ github.event.inputs.environment }}
+      TF_VAR_environment: ${{ github.event.inputs.environment }}
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.5
+          terraform_wrapper: false
+
+      - name: Authentification AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Récupérer le plan validé
+        uses: actions/download-artifact@v4
+        with:
+          name: tfplan-${{ env.TARGET_ENV }}
+
+      - name: terraform init
+        run: terraform -chdir=environments/$TARGET_ENV init -input=false
+
+      - name: terraform apply (plan approuvé)
+        run: terraform -chdir=environments/$TARGET_ENV apply -input=false tfplan
