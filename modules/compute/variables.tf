@@ -28,6 +28,41 @@ variable "instance_profile_name" {
   description = "Profil d'instance IAM (LabInstanceProfile dans AWS Academy)"
 }
 
+variable "aws_region" {
+  type        = string
+  description = "Région AWS (lecture du paramètre SSM par le backend)"
+}
+
+variable "app_frontend" {
+  type        = string
+  description = "Contenu de la page frontend (index.html)"
+}
+
+variable "app_backend" {
+  type        = string
+  description = "Code du backend API (app.py)"
+}
+
+variable "db_host" {
+  type        = string
+  description = "Adresse de la base RDS"
+}
+
+variable "db_name" {
+  type        = string
+  description = "Nom de la base"
+}
+
+variable "db_user" {
+  type        = string
+  description = "Utilisateur de la base"
+}
+
+variable "db_password_param" {
+  type        = string
+  description = "Nom du paramètre SSM (SecureString) contenant le mot de passe de la base"
+}
+
 variable "instance_type" {
   type        = string
   description = "Type d'instance EC2"

@@ -1,0 +1,57 @@
+#!/bin/bash
+# Application 3 tiers : frontend (nginx) + backend API (Python) + RDS
+exec > /var/log/app-setup.log 2>&1
+set -x
+
+dnf install -y nginx python3-pip
+pip3 install pymysql || dnf install -y python3-PyMySQL
+
+mkdir -p /opt/app /etc/app
+
+# Frontend
+cat > /usr/share/nginx/html/index.html <<'FRONT_EOF'
+${frontend}
+FRONT_EOF
+
+# Backend
+cat > /opt/app/app.py <<'BACK_EOF'
+${backend}
+BACK_EOF
+
+# Configuration du backend (sans mot de passe : il est lu dans SSM Parameter Store)
+cat > /etc/app/config.json <<'CONF_EOF'
+${config}
+CONF_EOF
+
+# Certificat de l'autorité RDS pour les connexions TLS
+curl -s -o /etc/app/rds-ca.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+
+# nginx : /api/ est transmis au backend local
+cat > /etc/nginx/default.d/api.conf <<'NGINX_EOF'
+location /api/ {
+    proxy_pass http://127.0.0.1:5000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+NGINX_EOF
+
+# Service systemd du backend
+cat > /etc/systemd/system/app-backend.service <<'UNIT_EOF'
+[Unit]
+Description=Backend API
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/app/app.py
+Restart=always
+User=nobody
+Environment=HOME=/tmp
+
+[Install]
+WantedBy=multi-user.target
+UNIT_EOF
+
+chmod 644 /etc/app/config.json /etc/app/rds-ca.pem /opt/app/app.py
+systemctl daemon-reload
+systemctl enable --now app-backend
+systemctl enable --now nginx
